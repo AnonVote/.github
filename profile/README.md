@@ -61,30 +61,43 @@ AnonVote is a privacy-preserving voting platform where:
 ## 🏗️ Architecture at a Glance
 
 ```
-┌─────────────────────────────────────────┐
-│    React Frontend (Vite)                │
-│  Ballot creation, voting, results view  │
-└─────────────────┬───────────────────────┘
-                  │ REST API
-                  ▼
-┌─────────────────────────────────────────┐
-│    Express Backend (Node.js)            │
-│  • Ballot management                    │
-│  • Token issuance                       │
-│  • Vote encryption & tallying           │
-│  • Audit logging                        │
-└─────────────────┬───────────────────────┘
-                  │
-          ┌───────┴────────┐
-          ▼                ▼
-    ┌──────────────┐  ┌────────────────┐
-    │  PostgreSQL  │  │ Stellar Chain  │
-    │              │  │                │
-    │ • Ballots    │  │ • Audit Trail  │
-    │ • Votes      │  │ • Verification │
-    │ • Tokens     │  │ • Governance   │
-    │ • Results    │  │ (Soroban)      │
-    └──────────────┘  └────────────────┘
+AnonVote Core (Turborepo Monorepo)
+│
+├─ apps/
+│  ├── frontend/            ┌──────────────────────┐
+│  │  (React + Vite)  ──────┤  http://localhost:5173
+│  │                        └──────────────────────┘
+│  │
+│  └── backend/             ┌──────────────────────┐
+│     (Express + Node)──────┤  http://localhost:3001
+│                           └──────────────────────┘
+│
+├─ packages/
+│  ├── crypto/              @anonvote/crypto
+│  │  └─ TypeScript crypto primitives & utilities
+│  │
+│  └── contracts/           Soroban + Service Layer
+│     ├── anonvote/         Rust WASM contracts
+│     └── service/          TypeScript integration
+│
+├─ docs/                    Whitepaper, specs, guides
+│
+└─ turbo.json + pnpm-workspace.yaml
+   └─ Orchestrates builds, tests, dev servers
+
+         ┌─────────────────────────────────────┐
+         │   Stellar Blockchain (Testnet/Mainnet)
+         │   • Audit trail (manageData ops)
+         │   • Soroban smart contract calls
+         │   • Independent verification
+         └─────────────────────────────────────┘
+                        ▲
+                        │
+         ┌──────────────┴──────────────┐
+         ▼                             ▼
+    PostgreSQL                   Stellar SDK
+    (Ballots, votes,             (Contract
+     tokens, results)             interaction)
 ```
 
 ---
@@ -94,30 +107,29 @@ AnonVote is a privacy-preserving voting platform where:
 ### Quick Start (5 minutes)
 
 ```bash
-# Clone the main repository
+# Clone the monorepo
 git clone https://github.com/AnonVote/core.git
 cd core
 
-# Backend setup
-cd backend
-npm install
-cp .env.example .env
-npm run prisma:migrate
-npm run dev
+# Install all dependencies (pnpm workspaces)
+pnpm install
 
-# Frontend setup (new terminal)
-cd ../frontend
-npm install
-npm run dev
+# Build all packages
+pnpm run build
 
-# Visit http://localhost:5173
+# Run development servers (all apps in parallel via Turbo)
+pnpm run dev
+
+# Visit http://localhost:5173 (frontend)
+# API running at http://localhost:3001
 ```
 
 ### Requirements
 
-- Node.js 18+
+- Node.js 20+
+- pnpm 9+
 - PostgreSQL 14+
-- (Optional) Rust + Stellar CLI for smart contract work
+- (Optional) Rust + Soroban CLI for smart contract development
 
 ### Documentation
 
@@ -125,14 +137,19 @@ npm run dev
 
 ---
 
-## 📦 Our Repositories
+## 📦 Repository
 
-| Repo                                                   | Purpose                               | Tech                               |
-| ------------------------------------------------------ | ------------------------------------- | ---------------------------------- |
-| **[core](https://github.com/AnonVote/core)**           | Main application (backend + frontend) | Express, React, Prisma, PostgreSQL |
-| **[js](https://github.com/AnonVote/js)**               | Cryptographic primitives & types      | TypeScript, Node.js crypto         |
-| **[contracts](https://github.com/AnonVote/contracts)** | Soroban smart contracts               | Rust, Stellar Soroban SDK          |
-| **[docs](https://github.com/AnonVote/docs)**           | Whitepaper & specifications           | Markdown, diagrams                 |
+We maintain a **single unified Turborepo monorepo**:
+
+| Component                 | Location              | Tech                                       |
+| ------------------------- | --------------------- | ------------------------------------------ |
+| **Backend API**           | `apps/backend/`       | Express, Node.js, TypeScript, Prisma       |
+| **Frontend**              | `apps/frontend/`      | React 18, Vite, TailwindCSS, TypeScript    |
+| **Cryptographic Library** | `packages/crypto/`    | TypeScript, Node.js/Web crypto             |
+| **Smart Contracts**       | `packages/contracts/` | Rust (Soroban), TypeScript service layer   |
+| **Documentation**         | `docs/`               | Whitepaper, specs, API reference, diagrams |
+
+**All code lives in one repository:** [github.com/AnonVote/core](https://github.com/AnonVote/core)
 
 ---
 
@@ -220,24 +237,31 @@ Vote Option → AES-256-GCM encrypt → stored encrypted
 
 ### Backend
 
-- Express.js 4.18, Node.js
+- Express.js 4.18, Node.js 20+
 - TypeScript
 - Prisma ORM, PostgreSQL
 - JWT authentication
 - stellar-sdk v12
 
+### Cryptographic Library
+
+- TypeScript, Node.js/Web crypto
+- AES-256-GCM encryption
+- SHA-256 hashing
+- CSPRNG token generation
+
 ### Smart Contracts
 
 - Rust, Soroban SDK
 - WebAssembly (wasm32-unknown-unknown)
-- Stellar blockchain
-- M-of-N governance
+- Stellar blockchain integration
+- TypeScript service layer for contract calls
 
-### Crypto
+### Build & Orchestration
 
-- SHA-256 (identifier/token hashing)
-- AES-256-GCM (vote encryption)
-- CSPRNG (token generation)
+- **Turborepo** – Task orchestration with caching
+- **pnpm** – Monorepo package manager
+- **Vite** – Lightning-fast frontend build
 
 ---
 
@@ -248,12 +272,12 @@ We'd love your help! Areas for contribution:
 - **Frontend** – React components, UX/UI improvements
 - **Backend** – API enhancements, performance optimization
 - **Smart Contracts** – Rust/Soroban contract work
-- **Crypto** – `@anonvote/crypto` enhancements
+- **Crypto** – `@anonvote/crypto` library enhancements
 - **Documentation** – Guides, tutorials, specs
 - **Testing** – Unit tests, integration tests, property-based tests
 - **Security** – Audits, vulnerability reports
 
-See [CONTRIBUTING.md](https://github.com/AnonVote/core/blob/main/CONTRIBUTING.md) for guidelines.
+**See [CONTRIBUTING.md](https://github.com/AnonVote/core/blob/develop/CONTRIBUTING.md) for detailed guidelines.**
 
 ---
 
@@ -274,10 +298,11 @@ Please email **security@anonvote.app** (do not post publicly)
 
 ## 📚 Documentation
 
-- **[Core Docs](https://github.com/AnonVote/core/blob/main/README.md)** – Setup, API reference, deployment
-- **[Crypto Docs](https://github.com/AnonVote/js/blob/main/README.md)** – Cryptographic primitives
-- **[Contract Docs](https://github.com/AnonVote/contracts/blob/main/README.md)** – Smart contract guide
-- **[Whitepaper](https://github.com/AnonVote/docs/blob/main/WHITEPAPER.md)** – Formal specification
+- **[Setup & Deployment](https://github.com/AnonVote/core/blob/develop/README.md)** – Full setup guide, API reference, Turborepo info
+- **[Cryptographic Library](https://github.com/AnonVote/core/tree/develop/packages/crypto)** – @anonvote/crypto documentation
+- **[Smart Contracts](https://github.com/AnonVote/core/tree/develop/packages/contracts)** – Soroban contract guide
+- **[Whitepaper](https://github.com/AnonVote/core/tree/develop/docs)** – Formal privacy specification
+- **[Contributing](https://github.com/AnonVote/core/blob/develop/CONTRIBUTING.md)** – Development guidelines
 
 ---
 
